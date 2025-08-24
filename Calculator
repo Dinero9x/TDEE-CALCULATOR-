@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TDEE & Calorie Deficit Calculator</title>
+  <meta name="description" content="Calculate your TDEE, set a calorie deficit or surplus, and get macro suggestions." />
+  <style>
+    :root{
+      --bg:#0f0f12; --card:#17171c; --ink:#eaeaf0; --muted:#a6a7b0; --accent:#6ea8fe;
+      --good:#3ccf91; --warn:#f5a524; --bad:#ff6b6b; --line:#24242a;
+      --radius:14px; --radius-sm:10px; --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Helvetica,Arial,sans-serif;
+      background: radial-gradient(1200px 600px at 80% -20%, #26263a 0%, transparent 60%) , var(--bg);
+      color:var(--ink); line-height:1.45;
+    }
+    header{max-width:880px;margin:28px auto 0;padding:0 20px}
+    h1{font-size:clamp(26px,4.5vw,40px);margin:.2rem 0 .5rem}
+    p.lead{color:var(--muted);margin:.2rem 0 1.2rem}
+    .card{
+      max-width:880px;margin:14px auto;padding:20px;background:linear-gradient(180deg,#1a1a22,#15151b);
+      border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow)
+    }
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    @media (max-width:800px){ .grid{grid-template-columns:1fr} }
+    label{display:block;font-size:.92rem;color:var(--muted);margin:6px 0}
+    input,select{
+      width:100%; padding:12px 12px; border-radius:var(--radius-sm); border:1px solid var(--line);
+      background:#0f0f13; color:var(--ink); outline:none;
+    }
+    input::placeholder{color:#72727b}
+    .row{display:flex;gap:10px}
+    .row > *{flex:1}
+    .muted{color:var(--muted);font-size:.9rem}
+    .btn{
+      display:inline-flex;align-items:center;gap:.5rem; padding:12px 16px; border-radius:12px;
+      border:1px solid transparent; background:var(--accent); color:#0b1020; font-weight:700; cursor:pointer;
+    }
+    .btn:focus-visible{outline:2px solid #b7d2ff; outline-offset:2px}
+    .out{
+      display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px
+    }
+    @media (max-width:800px){ .out{grid-template-columns:1fr} }
+    .tile{
+      background:#101015;border:1px solid var(--line);border-radius:12px;padding:14px
+    }
+    .tile h3{margin:.2rem 0 .6rem;font-size:1.05rem}
+    .kpi{font-size:1.7rem;font-weight:800}
+    .kpi small{font-size:.9rem;color:var(--muted);font-weight:600}
+    .note{margin-top:10px;font-size:.9rem}
+    .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.78rem;font-weight:700}
+    .good{background:rgba(60,207,145,.15);color:var(--good);border:1px solid rgba(60,207,145,.3)}
+    .warn{background:rgba(245,165,36,.15);color:var(--warn);border:1px solid rgba(245,165,36,.35)}
+    .bad{background:rgba(255,107,107,.14);color:var(--bad);border:1px solid rgba(255,107,107,.35)}
+    footer{max-width:880px;margin:12px auto 40px;padding:0 20px;color:var(--muted);font-size:.9rem}
+    .underline{border-bottom:1px dashed #2b2b33}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>TDEE & Calorie Planner</h1>
+    <p class="lead">Enter a few details, pick a goal, and get daily calories + macros. Your data stays in your browser.</p>
+  </header>
+
+  <section class="card" aria-labelledby="inputs-title">
+    <h2 id="inputs-title" class="underline" style="padding-bottom:10px;margin-top:0">Your Details</h2>
+    <div class="grid" role="group" aria-label="Personal inputs">
+      <div>
+        <label for="sex">Sex</label>
+        <select id="sex" autocomplete="sex">
+          <option value="female">Female</option>
+          <option value="male">Male</option>
+        </select>
+      </div>
+      <div>
+        <label for="unit">Units</label>
+        <select id="unit">
+          <option value="metric">Metric (kg, cm)</option>
+          <option value="imperial">Imperial (lb, ft/in)</option>
+        </select>
+      </div>
+
+      <div id="weightWrap">
+        <label for="weight">Weight</label>
+        <input id="weight" type="number" min="20" step="0.1" placeholder="e.g., 72" inputmode="decimal" />
+      </div>
+      <div id="heightWrap">
+        <label for="height">Height</label>
+        <input id="height" type="number" min="120" step="0.5" placeholder="e.g., 175" inputmode="decimal" />
+      </div>
+
+      <div class="row" id="imperialHeight" hidden>
+        <div>
+          <label for="heightFt">Height — feet</label>
+          <input id="heightFt" type="number" min="3" max="8" step="1" placeholder="e.g., 5" inputmode="numeric" />
+        </div>
+        <div>
+          <label for="heightIn">Height — inches</label>
+          <input id="heightIn" type="number" min="0" max="11" step="1" placeholder="e.g., 10" inputmode="numeric" />
+        </div>
+      </div>
+
+      <div>
+        <label for="age">Age</label>
+        <input id="age" type="number" min="13" max="100" step="1" placeholder="e.g., 30" inputmode="numeric" />
+      </div>
+      <div>
+        <label for="bodyfat">Body fat % (optional)</label>
+        <input id="bodyfat" type="number" min="5" max="60" step="0.1" placeholder="e.g., 22" inputmode="decimal" />
+        <div class="muted">If provided, calculator uses Katch-McArdle (LBM-based).</div>
+      </div>
+
+      <div>
+        <label for="activity">Activity level</label>
+        <select id="activity">
+          <option value="1.2">Sedentary (little/no exercise)</option>
+          <option value="1.375">Light (1–3 days/week)</option>
+          <option value="1.55">Moderate (3–5 days/week)</option>
+          <option value="1.725">Very active (6–7 days/week)</option>
+          <option value="1.9">Extra active (physically demanding job + training)</option>
+        </select>
+      </div>
+      <div>
+        <label for="goal">Goal</label>
+        <select id="goal">
+          <option value="deficit">Lose weight (deficit)</option>
+          <option value="maintain">Maintain</option>
+          <option value="surplus">Gain weight (surplus)</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="weeklyChange">Weekly target</label>
+          <input id="weeklyChange" type="number" step="0.1" min="0" placeholder="e.g., 0.5" />
+        </div>
+        <div>
+          <label for="weeklyUnit">Unit</label>
+          <select id="weeklyUnit">
+            <option value="kg">kg/week</option>
+            <option value="lb">lb/week</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="protein">Protein target</label>
+          <select id="protein">
+            <option value="1.6">1.6 g/kg (minimum)</option>
+            <option value="1.8" selected>1.8 g/kg (default)</option>
+            <option value="2.0">2.0 g/kg</option>
+            <option value="2.2">2.2 g/kg (high)</option>
+          </select>
+        </div>
+        <div>
+          <label for="fatPct">Fat % of calories</label>
+          <select id="fatPct">
+            <option value="20">20%</option>
+            <option value="25" selected>25%</option>
+            <option value="30">30%</option>
+            <option value="35">35%</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn" id="calcBtn" type="button">Calculate</button>
+      <button class="btn" id="resetBtn" type="button" style="background:#222534;color:#cdd3ff;border:1px solid #2e3350">Reset</button>
+      <span class="muted">This tool is educational and not medical advice.</span>
+    </div>
+  </section>
+
+  <section class="card" aria-live="polite" aria-atomic="true">
+    <div class="out">
+      <div class="tile">
+        <h3>Basal Metabolic Rate (BMR)</h3>
+        <div class="kpi" id="bmrKpi">— <small>kcal/day</small></div>
+        <div class="note muted" id="bmrNote">Provide your details and click Calculate.</div>
+      </div>
+      <div class="tile">
+        <h3>Total Daily Energy Expenditure (TDEE)</h3>
+        <div class="kpi" id="tdeeKpi">— <small>kcal/day</small></div>
+        <div class="note muted" id="tdeeNote">BMR × activity factor.</div>
+      </div>
+      <div class="tile">
+        <h3>Goal Calories</h3>
+        <div class="kpi" id="goalKpi">— <small>kcal/day</small></div>
+        <div class="note" id="goalNote"></div>
+      </div>
+      <div class="tile">
+        <h3>Macro Targets</h3>
+        <div class="kpi" id="macroKpi">—</div>
+        <div class="note muted" id="macroNote">Protein, fat, carbs per day.</div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p><strong>How it works</strong>: If you enter body-fat%, the calculator uses Katch-McArdle (LBM-based) for BMR; otherwise it uses Mifflin–St Jeor. Weekly target is converted using ~7700 kcal/kg (≈3500 kcal/lb). Warnings appear if calories look too low.</p>
+  </footer>
+
+  <script>
+    const el = id => document.getElementById(id);
+
+    function cmFromImperial(ft, inch){ return (Number(ft||0)*12 + Number(inch||0)) * 2.54; }
+    function kgFromLb(lb){ return Number(lb||0) * 0.45359237; }
+    function lbFromKg(kg){ return Number(kg||0) / 0.45359237; }
+
+    function mifflin(sex, kg, cm, age){
+      // Mifflin–St Jeor (kcal/day)
+      const s = (sex === 'male') ? 5 : -161;
+      return 10*kg + 6.25*cm - 5*age + s;
+    }
+
+    function katch(kg, bodyfatPct){
+      // Katch–McArdle using Lean Body Mass in kg
+      const LBM = kg * (1 - bodyfatPct/100);
+      return 370 + (21.6 * LBM);
+    }
+
+    function energyFromWeeklyChange(value, unit){
+      // Convert desired weekly change to daily kcal (positive for gain, positive deficit for loss)
+      // 7700 kcal per kg (approx). For pounds, 3500 kcal.
+      if(!value || value <= 0) return 0;
+      if(unit === 'lb'){ return (value * 3500) / 7; }
+      return (value * 7700) / 7;
+    }
+
+    function fmt(n){ return Math.round(n).toLocaleString(); }
+
+    // UI handling for unit swap
+    function syncUnits(){
+      const unit = el('unit').value;
+      const weight = el('weight');
+      const height = el('height');
+      const imperial = el('imperialHeight');
+      const heightWrap = el('heightWrap');
+
+      if(unit === 'metric'){
+        weight.placeholder = 'e.g., 72'; weight.min = '20'; weight.step = '0.1';
+        heightWrap.hidden = false; imperial.hidden = true;
+        height.placeholder = 'e.g., 175'; height.min = '120'; height.step = '0.5';
+        el('weeklyUnit').value = 'kg';
+      }else{
+        // imperial
+        weight.placeholder = 'e.g., 160'; weight.min = '50'; weight.step = '1';
+        imperial.hidden = false; heightWrap.hidden = true;
+        el('weeklyUnit').value = 'lb';
+      }
+    }
+
+    el('unit').addEventListener('change', syncUnits);
+    syncUnits();
+
+    el('resetBtn').addEventListener('click', () => {
+      ['weight','height','heightFt','heightIn','age','bodyfat','weeklyChange'].forEach(id => el(id).value = '');
+      el('sex').value='female'; el('unit').value='metric'; el('activity').value='1.2'; el('goal').value='deficit';
+      el('protein').value='1.8'; el('fatPct').value='25'; el('weeklyUnit').value='kg';
+      syncUnits();
+      ['bmrKpi','tdeeKpi','goalKpi','macroKpi'].forEach(id => el(id).textContent='—');
+      el('bmrNote').textContent = 'Provide your details and click Calculate.';
+      el('bmrNote').className='note muted';
+      el('tdeeNote').textContent = 'BMR × activity factor.';
+      el('tdeeNote').className='note muted';
+      el('goalNote').textContent = '';
+      el('goalNote').className='note muted';
+      el('macroNote').textContent = 'Protein, fat, carbs per day.';
+      el('macroNote').className='note muted';
+    });
+
+    el('calcBtn').addEventListener('click', () => {
+      const sex = el('sex').value;
+      const unit = el('unit').value;
+      const age = Number(el('age').value);
+      const bodyfat = Number(el('bodyfat').value);
+      const activity = Number(el('activity').value);
+      const goal = el('goal').value;
+      const weeklyChange = Math.abs(Number(el('weeklyChange').value || 0));
+      const weeklyUnit = el('weeklyUnit').value;
+      const proteinPerKg = Number(el('protein').value);
+      const fatPct = Number(el('fatPct').value)/100;
+
+      let kg, cm;
+      if(unit === 'metric'){
+        kg = Number(el('weight').value);
+        cm = Number(el('height').value);
+      }else{
+        kg = kgFromLb(Number(el('weight').value));
+        cm = cmFromImperial(el('heightFt').value, el('heightIn').value);
+      }
+
+      // Basic validation
+      const problems = [];
+      if(!(kg > 20)) problems.push('weight');
+      if(!(cm > 120)) problems.push('height');
+      if(!(age >= 13)) problems.push('age');
+      if(problems.length){
+        alert('Please check: ' + problems.join(', ') + '.');
+        return;
+      }
+
+      const useKatch = bodyfat && bodyfat >= 5 && bodyfat <= 60;
+      const bmr = useKatch ? katch(kg, bodyfat) : mifflin(sex, kg, cm, age);
+      const tdee = bmr * activity;
+
+      // Weekly target -> daily energy adjustment
+      const dailyKcalChange = energyFromWeeklyChange(weeklyChange, weeklyUnit);
+      let goalCalories = tdee;
+
+      if(goal === 'deficit') goalCalories = tdee - dailyKcalChange;
+      if(goal === 'surplus') goalCalories = tdee + dailyKcalChange;
+
+      // Guardrails
+      let goalBadge = '';
+      let goalNote = '';
+      const minSafe = Math.max(1200, bmr * 1.1); // rough floor (education only)
+      if(goal === 'deficit' && goalCalories < minSafe){
+        goalBadge = '<span class="badge bad">Too low?</span>';
+        goalNote = 'Your target calories are below a common safety floor (≈ BMR × 1.1 or 1200 kcal). Consider a smaller weekly loss.';
+      }else if(weeklyChange > 1 && weeklyUnit === 'kg' || weeklyChange > 2 && weeklyUnit === 'lb'){
+        goalBadge = '<span class="badge warn">Aggressive</span>';
+        goalNote = 'Large weekly changes can be hard to sustain. Consider moderating your target.';
+      }else{
+        goalBadge = '<span class="badge good">Looks reasonable</span>';
+        goalNote = goal === 'maintain'
+          ? 'Maintenance calories aim to keep weight stable.'
+          : (goal === 'deficit'
+              ? 'Daily deficit is based on ~7700 kcal per kg (≈3500 per lb).'
+              : 'Daily surplus adds calories to support gain.');
+      }
+
+      // Macros
+      const proteinG = Math.max(kg * proteinPerKg, 50); // rough lower bound
+      const proteinKcal = proteinG * 4;
+      const fatKcal = goalCalories * fatPct;
+      const fatG = fatKcal / 9;
+      const carbKcal = Math.max(goalCalories - proteinKcal - fatKcal, 0);
+      const carbG = carbKcal / 4;
+
+      // Render
+      el('bmrKpi').innerHTML = `${fmt(bmr)} <small>kcal/day</small>`;
+      el('bmrNote').textContent = useKatch
+        ? 'Katch-McArdle used (LBM from body-fat%).'
+        : `Mifflin–St Jeor used (${sex}).`;
+      el('bmrNote').className = 'note muted';
+
+      el('tdeeKpi').innerHTML = `${fmt(tdee)} <small>kcal/day</small>`;
+      el('tdeeNote').textContent = `Activity factor ×${activity}.`;
+      el('tdeeNote').className = 'note muted';
+
+      el('goalKpi').innerHTML = `${fmt(goalCalories)} <small>kcal/day</small>`;
+      el('goalNote').innerHTML = `${goalBadge} ${goalNote}`;
+      el('goalNote').className = 'note';
+
+      el('macroKpi').textContent = `${Math.round(proteinG)}g • ${Math.round(fatG)}g • ${Math.round(carbG)}g`;
+      el('macroNote').textContent = 'Protein • Fat • Carbs';
+      el('macroNote').className = 'note muted';
+
+      // Persist to localStorage for convenience
+      const state = {
+        sex, unit, kg, cm, age, bodyfat, activity, goal,
+        weeklyChange, weeklyUnit, proteinPerKg, fatPct
+      };
+      localStorage.setItem('tdee_state', JSON.stringify(state));
+    });
+
+    // Restore last session
+    (function(){
+      try{
+        const s = JSON.parse(localStorage.getItem('tdee_state')||'null');
+        if(!s) return;
+        el('sex').value = s.sex || 'female';
+        el('unit').value = s.unit || 'metric';
+        syncUnits();
+        if(s.unit === 'metric'){
+          el('weight').value = (s.kg||'').toFixed ? (s.kg).toFixed(1) : s.kg;
+          el('height').value = (s.cm||'').toFixed ? (s.cm).toFixed(0) : s.cm;
+        }else{
+          el('weight').value = Math.round(lbFromKg(s.kg||0));
+          const totalIn = (s.cm||0)/2.54;
+          el('heightFt').value = Math.floor(totalIn/12) || '';
+          el('heightIn').value = Math.round(totalIn%12) || '';
+        }
+        el('age').value = s.age || '';
+        el('bodyfat').value = s.bodyfat || '';
+        el('activity').value = s.activity || '1.2';
+        el('goal').value = s.goal || 'deficit';
+        el('weeklyChange').value = s.weeklyChange || '';
+        el('weeklyUnit').value = s.weeklyUnit || 'kg';
+        el('protein').value = (s.proteinPerKg||1.8).toString();
+        el('fatPct').value = ((s.fatPct||0.25)*100).toString();
+      }catch(e){}
+    })();
+  </script>
+</body>
+</html>
